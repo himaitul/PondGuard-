@@ -1,0 +1,45 @@
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+*secret*
+*token*
+
+# Runtime logs and agent state
+*.log
+outputs/agent_state.json
+outputs/agent_decision_log.csv
+outputs/agent_memory_log.csv
+outputs/telegram_pending_alerts.json
+
+# Generated analysis outputs
+outputs/*
+!outputs/.gitkeep
+
+# Keep only essential dashboard/evaluation artifacts
+!outputs/pondguard_multisensor_segment31.csv
+!outputs/pondguard_multisensor_evaluation_results.csv
+!outputs/pondguard_multisensor_evaluation_summary.txt
+!outputs/baseline_vs_pondguard_comparison.csv
+!outputs/warning_policy_comparison.csv
+
+# Original datasets are not uploaded
+datasets/*
+!datasets/README.md
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,25 @@
+PONDGUARD MULTI-SENSOR EVALUATION SUMMARY
+Total readings: 38299
+
+PROCESSING
+{'REJECTED_BY_EXISTING_AGENT': 636, 'PROCESSED': 37663}
+
+WARNING STATES
+{'NORMAL': 27816, 'CONFIRMED_WARNING': 6019, 'PROVISIONAL_WARNING': 3828}
+
+AGENT ACTIONS
+{'NO_NEW_ACTION': 636, 'NO_ACTION': 9635, 'ACTIVATE_AERATOR': 9845, 'KEEP_AERATOR_ON': 15017, 'DEACTIVATE_AERATOR': 3077, 'SAFETY_OVERRIDE': 89}
+
+SENSOR QUALITY
+DO: {'VALID': 38299}
+Temperature: {'VALID': 38299}
+Turbidity: {'VALID': 38299}
+pH: {'VALID': 38299}
+Ammonia: {'VALID': 30162, 'INFINITE': 8030, 'NAN': 107}
+Nitrate: {'VALID': 38299}
+
+AGENT STATISTICS
+{'processed_readings': 38299, 'rejected_readings': 636, 'rejected_do_readings': 0}
+
+Ammonia is excluded from Agent decisions.
+Aerator actions are virtual, not physical hardware control.
