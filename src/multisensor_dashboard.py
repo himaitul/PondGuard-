@@ -550,11 +550,16 @@ def render_live_mqtt_monitor():
             decisions["processing_latency_ms"], errors="coerce"
         ).mean()
         metric_columns[2].metric(
-            "Average Response Time",
+            "Agent Processing Time",
             f"{average_latency:.2f} ms" if pd.notna(average_latency) else "N/A",
         )
     else:
-        metric_columns[2].metric("Average Response Time", "N/A")
+        metric_columns[2].metric("Agent Processing Time", "N/A")
+
+    st.caption(
+        "Agent Processing Time is measured inside the MQTT subscriber while "
+        "the Agent processes a reading; it is not end-to-end publish-to-decision latency."
+    )
 
     if latest is not None:
         aerator_status = latest.get("aerator_on", False)
