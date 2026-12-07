@@ -5,6 +5,7 @@ Run from the repository root:
 """
 import json
 import signal
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -67,7 +68,11 @@ class PondGuardMQTTSubscriber:
                 self.write_event({"event_type": "REPLAY_STATUS", "payload": payload})
                 return
 
+            processing_started = time.perf_counter()
             result = self.agent.process_reading(payload)
+            processing_latency_ms = (
+                time.perf_counter() - processing_started
+            ) * 1000.0
             self.received += 1
 
             action_event = {
@@ -75,6 +80,7 @@ class PondGuardMQTTSubscriber:
                 "source_topic": message.topic,
                 "source_timestamp": result.get("timestamp"),
                 "processing_status": result.get("processing_status"),
+                "processing_latency_ms": round(processing_latency_ms, 3),
                 "warning_state": result.get("warning_state"),
                 "warning_triggered": result.get("warning_triggered"),
                 "agent_action": result.get("agent_action"),
