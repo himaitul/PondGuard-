@@ -20,7 +20,7 @@ def create_test_agent():
     with patch.object(
         AgentStateManager,
         "__init__",
-        lambda self: (
+        lambda self, state_file=None: (
             setattr(self, "state_file", state_file)
         )
     ):
