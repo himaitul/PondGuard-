@@ -1,6 +1,5 @@
-
 numpy
 pandas
 plotly
-streamlit
-
+streamlit>=1.37.0
+paho-mqtt>=2.1.0
