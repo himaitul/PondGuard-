@@ -16,7 +16,7 @@ from warning_policy import SensorReading
 
 class MockDecisionLogger:
 
-    def __init__(self):
+    def __init__(self, log_file=None):
 
         self.records = []
 
@@ -65,7 +65,7 @@ with tempfile.TemporaryDirectory() as temp_directory:
 
     # Keep the real State Manager methods.
     # Only redirect its file path to temporary storage.
-    def temporary_state_manager_init(self):
+    def temporary_state_manager_init(self, state_file=None):
 
         self.state_file = state_file
 
