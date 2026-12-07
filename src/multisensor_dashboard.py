@@ -32,7 +32,7 @@ CHART_TEMPLATE = "plotly_white"
 
 st.set_page_config(
     page_title="PondGuard | Smart Pond Monitoring",
-    page_icon="ðŸ",
+    page_icon="🐟",
     layout="wide",
 )
 
@@ -179,7 +179,7 @@ except Exception as error:
 
 # SYSTEM OVERVIEW
 
-st.title("ðŸ PondGuard")
+st.title("🐟 PondGuard")
 st.subheader("Agentic AI-Based IoT Fish Pond Monitoring System")
 
 st.caption(
