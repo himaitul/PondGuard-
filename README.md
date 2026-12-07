@@ -131,6 +131,15 @@ python .\src\multisensor_evaluation_runner.py
 
 This evaluates the existing processed dataset using the PondGuard Agent and writes CSV and text summary artifacts under `outputs/`.
 
+Generate the additional event-level and row-level ground-truth reports used by the dashboard and PDF export:
+
+```powershell
+python .\\src\\ground_truth_event_evaluation.py
+python .\\src\\ground_truth_agent_evaluation.py
+```
+
+Run these after the multisensor evaluation runner. The scripts create the event-level results, ground-truth metrics, and row-level comparison CSV files in `outputs/`. These are generated artifacts and may be excluded from Git by `.gitignore`; the dashboard and PDF will show them when they exist.
+
 ## Optional Telegram Notifications
 
 Set these environment variables in PowerShell before starting the subscriber:
@@ -144,7 +153,7 @@ Never commit real credentials. The `.env` file is ignored by Git.
 
 ## Tests
 
-Run the focused MQTT tests:
+Run the unit and regression tests (including PDF count handling and Agent logging/state recovery):
 
 ```powershell
 $env:PYTHONPATH="src"
