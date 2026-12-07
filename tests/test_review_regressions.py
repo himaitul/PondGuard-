@@ -35,6 +35,23 @@ class AgentRegressionTests(unittest.TestCase):
             **kwargs,
         )
 
+    def test_legacy_log_file_argument_is_supported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            agent = PondGuardAgent(
+                state_file=str(root / "state.json"),
+                log_file=str(root / "legacy-decisions.csv"),
+                memory_log_file=str(root / "memory.csv"),
+            )
+            self.assertEqual(agent.logger.log_file, root / "legacy-decisions.csv")
+
+            multi = MultiSensorAgent(
+                state_file=str(root / "multi-state.json"),
+                log_file=str(root / "multi-decisions.csv"),
+                memory_log_file=str(root / "multi-memory.csv"),
+            )
+            self.assertEqual(multi.agent.logger.log_file, root / "multi-decisions.csv")
+
     def test_agent_decision_logging_uses_injected_path(self):
         with tempfile.TemporaryDirectory() as directory:
             agent = self.make_agent(directory)
