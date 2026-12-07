@@ -558,11 +558,13 @@ def render_live_mqtt_monitor():
         metric_columns[2].metric("Average Response Time", "N/A")
 
     if latest is not None:
+        aerator_status = latest.get("aerator_on", False)
         metric_columns[3].metric(
             "Virtual Aerator",
             "ON" if str(aerator_status).strip().lower() in ("true", "1") else "OFF",
         )
 
+        st.write("**Latest agent action:**", latest.get("agent_action", "Not available"))
         st.write("**Latest decision reason:**", latest.get("decision_reason", "Not available"))
         st.write("**Latest warning state:**", latest.get("warning_state", "Not available"))
 
