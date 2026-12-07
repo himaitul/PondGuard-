@@ -27,7 +27,33 @@ jobs:
       - name: Compile project Python files
         run: python -m compileall -q src tests
 
-      - name: Run focused MQTT tests
+      - name: Run focused MQTT unit tests
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
+
+      - name: Install Mosquitto broker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mosquitto
+
+      - name: Run MQTT publisher-subscriber-agent integration test
+        env:
+          PYTHONPATH: src
+          PONDGUARD_MQTT_HOST: 127.0.0.1
+          PONDGUARD_MQTT_PORT: 1883
+        run: |
+          printf 'listener 1883 127.0.0.1\nallow_anonymous true\npersistence false\n' > /tmp/mosquitto-ci.conf
+          mosquitto -c /tmp/mosquitto-ci.conf -d
+          python src/mqtt_subscriber.py > /tmp/pondguard-subscriber.log 2>&1 &
+          echo $! > /tmp/pondguard-subscriber.pid
+          sleep 2
+          python src/mqtt_publisher.py --interval 0 --limit 100
+          for attempt in $(seq 1 20); do
+            if python -c "import json,pathlib; p=pathlib.Path('outputs/mqtt_agent_events.jsonl'); rows=[json.loads(x) for x in p.read_text(encoding='utf-8').splitlines()] if p.exists() else []; raise SystemExit(0 if sum(r.get('event_type') == 'AGENT_DECISION' for r in rows) >= 100 else 1)"; then
+              break
+            fi
+            sleep 1
+          done
+          python -c "import json,pathlib; p=pathlib.Path('outputs/mqtt_agent_events.jsonl'); rows=[json.loads(x) for x in p.read_text(encoding='utf-8').splitlines()]; decisions=[r for r in rows if r.get('event_type') == 'AGENT_DECISION']; assert len(decisions) >= 100, f'Expected at least 100 agent decisions, got {len(decisions)}'; assert all('processing_latency_ms' in r for r in decisions), 'Missing response-time measurements'; print(f'PASS: {len(decisions)} MQTT readings reached the Agent and were logged.')"
+          kill "$(cat /tmp/pondguard-subscriber.pid)" || true
