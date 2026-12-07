@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - architecture-mqtt-integration
+      - 'fix/**'
   pull_request:
     branches:
       - main
@@ -31,6 +32,15 @@ jobs:
         env:
           PYTHONPATH: src
         run: python -m unittest discover -s tests -v
+
+      - name: Run legacy Agent regression scripts
+        env:
+          PYTHONPATH: src
+        run: |
+          python src/test_agent_decision_logging.py
+          python src/test_agent_memory_integration.py
+          python src/test_agent_restart_recovery.py
+          python src/test_agent_safety.py
 
       - name: Install Mosquitto broker
         run: |

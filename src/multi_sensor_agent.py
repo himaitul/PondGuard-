@@ -24,7 +24,15 @@ class MultiSensorAgent:
         state_file: Optional[str] = None,
         decision_log_file: Optional[str] = None,
         memory_log_file: Optional[str] = None,
+        log_file: Optional[str] = None,
     ):
+        if log_file is not None:
+            if decision_log_file is not None:
+                raise ValueError(
+                    "Use either log_file or decision_log_file, not both."
+                )
+            decision_log_file = log_file
+
         self.agent = agent or PondGuardAgent(
             state_file=state_file,
             decision_log_file=decision_log_file,

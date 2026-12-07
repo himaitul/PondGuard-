@@ -19,6 +19,21 @@ from reportlab.platypus import (
 )
 
 
+def count_rejected_readings(results):
+    """Count every Agent rejection status, including named rejection variants."""
+    if "processing_status" not in results.columns:
+        return 0
+    statuses = results["processing_status"].fillna("").astype(str).str.strip().str.upper()
+    return int(statuses.str.startswith("REJECTED").sum())
+
+
+def count_processed_readings(results):
+    """Count readings accepted for Agent evaluation."""
+    if "processing_status" not in results.columns:
+        return len(results)
+    return int(results["processing_status"].astype(str).str.upper().eq("PROCESSED").sum())
+
+
 def create_pdf_report(base_dir, dataset, results):
     output = BytesIO()
 
@@ -56,10 +71,10 @@ def create_pdf_report(base_dir, dataset, results):
     summary = [
         ["Evaluation Metric", "Value"],
         ["Dataset Readings", f"{len(dataset):,}"],
-        ["Processed Readings", f"{len(results):,}"],
+        ["Processed Readings", f"{count_processed_readings(results):,}"],
         [
             "Rejected Readings",
-            str((results.get("processing_status", pd.Series(dtype=str)) == "REJECTED").sum())
+            str(count_rejected_readings(results))
         ],
     ]
 

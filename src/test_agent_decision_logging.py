@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory() as temp_directory:
     )
 
     # Initialize the real DecisionLogger with a temporary CSV
-    def temporary_decision_logger_init(self):
+    def temporary_decision_logger_init(self, log_file=None):
 
         self.output_directory = test_directory
         self.log_file = decision_log_file
@@ -82,7 +82,7 @@ with tempfile.TemporaryDirectory() as temp_directory:
         print("Log file:", self.log_file)
 
     # Initialize the real AgentStateManager with a temporary JSON file
-    def temporary_state_manager_init(self):
+    def temporary_state_manager_init(self, state_file=None):
 
         self.state_file = state_file
 
