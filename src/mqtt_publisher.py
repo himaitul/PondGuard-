@@ -5,6 +5,7 @@ Run from the repository root:
 """
 import argparse
 import json
+import math
 import time
 from pathlib import Path
 
@@ -26,11 +27,28 @@ DEFAULT_DATASET = PROJECT_ROOT / "outputs" / "pondguard_multisensor_segment31.cs
 
 
 def clean_value(value):
-    """Convert pandas/numpy values into strict JSON-compatible values."""
-    if pd.isna(value):
+    """Convert pandas/numpy values into strict JSON-compatible values.
+
+    Non-finite numeric values are encoded as strings so the downstream
+    validator can still distinguish NaN and infinity without invalid JSON.
+    """
+    if value is None:
         return None
+
     if hasattr(value, "item"):
-        return value.item()
+        value = value.item()
+
+    if isinstance(value, float) and not math.isfinite(value):
+        if math.isnan(value):
+            return "NaN"
+        return "Infinity" if value > 0 else "-Infinity"
+
+    try:
+        if pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+
     return value
 
 
