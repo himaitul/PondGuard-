@@ -111,7 +111,7 @@ Stop the broker when finished:
 docker compose down
 ```
 
-The default broker configuration is intended for local development only. Do not expose this unauthenticated MQTT listener to the public internet.
+The included local broker uses anonymous access but Docker binds its port to localhost only. This setup is for local development and must not be exposed to a network. The optional MQTT username/password variables are for connecting to an external broker that has matching authentication configured; they do not enable authentication on the included local broker.
 
 ## Run the Unified Dashboard
 
