@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import pandas as pd
@@ -33,7 +32,7 @@ CHART_TEMPLATE = "plotly_white"
 
 st.set_page_config(
     page_title="PondGuard | Smart Pond Monitoring",
-    page_icon="🐟",
+    page_icon="ðŸ",
     layout="wide",
 )
 
@@ -180,7 +179,7 @@ except Exception as error:
 
 # SYSTEM OVERVIEW
 
-st.title("🐟 PondGuard")
+st.title("ðŸ PondGuard")
 st.subheader("Agentic AI-Based IoT Fish Pond Monitoring System")
 
 st.caption(
@@ -600,3 +599,228 @@ def render_live_mqtt_monitor():
 
 
 render_live_mqtt_monitor()
+
+# ============================================================
+# EVENT-LEVEL EARLY WARNING EVALUATION
+# ============================================================
+
+EVENT_RESULTS_PATH = BASE_DIR / "outputs" / "pondguard_event_level_results.csv"
+EVENT_SUMMARY_PATH = BASE_DIR / "outputs" / "pondguard_event_level_summary.txt"
+GROUND_TRUTH_METRICS_PATH = BASE_DIR / "outputs" / "pondguard_ground_truth_metrics.csv"
+GROUND_TRUTH_COMPARISON_PATH = BASE_DIR / "outputs" / "pondguard_ground_truth_comparison.csv"
+
+
+def render_event_level_evaluation():
+    st.divider()
+    st.header("Event-Level Early Warning Evaluation")
+    st.caption(
+        "Retrospective evaluation of warnings before persistent low-DO episodes. "
+        "This is event coverage, not predictive accuracy."
+    )
+
+    if not EVENT_RESULTS_PATH.exists():
+        st.warning(
+            "Event-level results are not available. Run "
+            "src/ground_truth_event_evaluation.py first."
+        )
+    else:
+        events = pd.read_csv(EVENT_RESULTS_PATH)
+
+        required = [
+            "episode_id",
+            "warning_detected",
+            "confirmed_warning_detected",
+            "provisional_warning_detected",
+            "warning_lead_seconds",
+        ]
+        missing = [column for column in required if column not in events.columns]
+
+        if missing:
+            st.error(f"Event results are missing columns: {missing}")
+        elif events.empty:
+            st.info("The event-level evaluation file contains no episodes.")
+        else:
+            total_events = len(events)
+            any_detected = as_bool(events["warning_detected"])
+            confirmed_detected = as_bool(
+                events["confirmed_warning_detected"]
+            )
+            provisional_detected = as_bool(
+                events["provisional_warning_detected"]
+            )
+
+            any_count = int(any_detected.sum())
+            confirmed_count = int(confirmed_detected.sum())
+            provisional_count = int(provisional_detected.sum())
+
+            lead_times = pd.to_numeric(
+                events["warning_lead_seconds"], errors="coerce"
+            ).dropna()
+
+            st.subheader("Event Detection Coverage")
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Low-DO Episodes", f"{total_events:,}")
+            c2.metric(
+                "Any Warning",
+                f"{any_count / total_events * 100:.2f}%"
+            )
+            c3.metric(
+                "Confirmed Warning",
+                f"{confirmed_count / total_events * 100:.2f}%"
+            )
+            c4.metric(
+                "Provisional Warning",
+                f"{provisional_count / total_events * 100:.2f}%"
+            )
+
+            st.subheader("Warning Lead Time")
+            l1, l2, l3 = st.columns(3)
+            l1.metric(
+                "Mean Lead Time",
+                f"{lead_times.mean():.1f} sec" if not lead_times.empty else "N/A"
+            )
+            l2.metric(
+                "Median Lead Time",
+                f"{lead_times.median():.1f} sec" if not lead_times.empty else "N/A"
+            )
+            l3.metric(
+                "Episodes Without Warning",
+                f"{total_events - any_count:,}"
+            )
+
+            coverage = pd.DataFrame({
+                "Warning Category": [
+                    "Any Warning",
+                    "Confirmed Warning",
+                    "Provisional Warning",
+                ],
+                "Detected Episodes": [
+                    any_count,
+                    confirmed_count,
+                    provisional_count,
+                ],
+            })
+            coverage["Detection Coverage (%)"] = (
+                coverage["Detected Episodes"] / total_events * 100
+            ).round(2)
+
+            st.dataframe(
+                coverage,
+                use_container_width=True,
+                hide_index=True,
+            )
+
+            if not lead_times.empty:
+                lead_frame = pd.DataFrame({
+                    "Lead Time (seconds)": lead_times
+                })
+                lead_fig = px.histogram(
+                    lead_frame,
+                    x="Lead Time (seconds)",
+                    nbins=15,
+                    title="Distribution of Warning Lead Time",
+                )
+                st.plotly_chart(
+                    style_chart(lead_fig, height=360),
+                    use_container_width=True,
+                )
+
+            st.subheader("Individual Low-DO Episodes")
+            display_columns = [
+                "episode_id",
+                "start_time",
+                "end_time",
+                "reading_count",
+                "minimum_do",
+                "warning_detected",
+                "confirmed_warning_detected",
+                "provisional_warning_detected",
+                "first_warning_time",
+                "warning_lead_seconds",
+            ]
+            available = [
+                column for column in display_columns
+                if column in events.columns
+            ]
+            st.dataframe(
+                events[available],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+    st.info(
+        "Method: DO below 2.0 for at least five consecutive readings, "
+        "with gaps no greater than 60 seconds. Warnings are counted only "
+        "in the 120 seconds before episode onset. Results are retrospective "
+        "and do not establish predictive accuracy or physical hardware performance."
+    )
+
+
+# ============================================================
+# ROW-LEVEL GROUND-TRUTH METRICS
+# ============================================================
+
+def render_ground_truth_metrics():
+    st.divider()
+    st.header("Ground Truth vs Agent Metrics")
+    st.caption(
+        "Row-level comparison of dataset-derived labels against Agent warnings. "
+        "Rejected readings were excluded from these metrics."
+    )
+
+    if not GROUND_TRUTH_METRICS_PATH.exists():
+        st.warning(
+            "Ground-truth metrics are not available. Run "
+            "src/ground_truth_agent_evaluation.py first."
+        )
+        return
+
+    metrics = pd.read_csv(GROUND_TRUTH_METRICS_PATH)
+
+    required = [
+        "ground_truth",
+        "prediction",
+        "samples",
+        "TP",
+        "TN",
+        "FP",
+        "FN",
+        "accuracy",
+        "precision",
+        "recall",
+        "specificity",
+        "f1_score",
+    ]
+    missing = [column for column in required if column not in metrics.columns]
+
+    if missing:
+        st.error(f"Metrics file is missing columns: {missing}")
+        return
+
+    st.dataframe(
+        metrics,
+        use_container_width=True,
+        hide_index=True,
+    )
+
+    st.warning(
+        "Important: DO_state and persistent_low_do are dataset-derived labels, "
+        "not independent laboratory ground truth. Row-level warning comparisons "
+        "may count valid early warnings as false positives when they occur "
+        "before an event. Interpret these metrics together with event-level coverage."
+    )
+
+    if GROUND_TRUTH_COMPARISON_PATH.exists():
+        with st.expander("View row-level prediction comparison"):
+            comparison = pd.read_csv(GROUND_TRUTH_COMPARISON_PATH)
+            st.write(f"Compared Agent-processed readings: {len(comparison):,}")
+            st.dataframe(
+                comparison.tail(200).iloc[::-1],
+                use_container_width=True,
+                hide_index=True,
+            )
+
+
+from report_export import render_report_exports
+
+render_report_exports(BASE_DIR, dataset, results)

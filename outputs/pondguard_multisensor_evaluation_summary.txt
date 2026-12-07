@@ -1,7 +1,13 @@
 PONDGUARD MULTI-SENSOR EVALUATION SUMMARY
-Total readings: 38299
+==================================================
 
-PROCESSING
+DATASET
+Dataset file: pondguard_multisensor_segment31.csv
+Total readings: 38299
+Successfully recorded readings: 38299
+Processing errors: 0
+
+PROCESSING RESULTS
 {'REJECTED_BY_EXISTING_AGENT': 636, 'PROCESSED': 37663}
 
 WARNING STATES
@@ -21,5 +27,11 @@ Nitrate: {'VALID': 38299}
 AGENT STATISTICS
 {'processed_readings': 38299, 'rejected_readings': 636, 'rejected_do_readings': 0}
 
-Ammonia is excluded from Agent decisions.
-Aerator actions are virtual, not physical hardware control.
+SAFETY AND EVALUATION NOTES
+- Ammonia is excluded from Agent decisions.
+- DO is the primary parameter for aerator decisions.
+- Other sensors are monitored and validated.
+- Aerator actions are software simulations.
+- No physical aerator is controlled.
+- Telegram notifications were suppressed.
+- Temporary Agent state and logs were isolated.
