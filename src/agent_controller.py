@@ -25,8 +25,16 @@ class PondGuardAgent:
         self,
         state_file=None,
         decision_log_file=None,
-        memory_log_file=None
+        memory_log_file=None,
+        log_file=None
     ):
+
+        if log_file is not None:
+            if decision_log_file is not None:
+                raise ValueError(
+                    "Use either log_file or decision_log_file, not both."
+                )
+            decision_log_file = log_file
 
         self.aerator = VirtualAerator()
 
