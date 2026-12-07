@@ -34,6 +34,11 @@ def clean_value(value):
     return value
 
 
+def build_payload(row):
+    """Build a strict JSON-safe sensor message from a dataset row."""
+    return {key: clean_value(value) for key, value in row.items()}
+
+
 def build_client():
     client = mqtt.Client(
         callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
@@ -80,7 +85,7 @@ def replay(dataset_path, interval=0.5, limit=None):
 
         sent = 0
         for _, row in frame.iterrows():
-            payload = {key: clean_value(value) for key, value in row.to_dict().items()}
+            payload = build_payload(row.to_dict())
             info = client.publish(
                 SENSOR_TOPIC,
                 json.dumps(payload, allow_nan=False),
