@@ -43,8 +43,9 @@ jobs:
           PONDGUARD_MQTT_HOST: 127.0.0.1
           PONDGUARD_MQTT_PORT: 1883
         run: |
-          printf 'listener 1883 127.0.0.1\nallow_anonymous true\npersistence false\n' > /tmp/mosquitto-ci.conf
-          mosquitto -c /tmp/mosquitto-ci.conf -d
+          printf 'listener 1883 127.0.0.1\nallow_anonymous true\npersistence false\n' | sudo tee /etc/mosquitto/pondguard-ci.conf
+          sudo service mosquitto stop || true
+          sudo mosquitto -c /etc/mosquitto/pondguard-ci.conf -d
           python src/mqtt_subscriber.py > /tmp/pondguard-subscriber.log 2>&1 &
           echo $! > /tmp/pondguard-subscriber.pid
           sleep 2
