@@ -15,8 +15,54 @@ from reportlab.platypus import (
     Spacer,
     Table,
     TableStyle,
-    PageBreak,
 )
+
+
+def count_rejected_readings(dataset, results):
+    """
+    Count rejected readings accurately.
+
+    Priority:
+    1. Count rejected statuses in results.
+    2. Count rejected statuses in the original dataset.
+    3. If rejected rows were removed before results were created,
+       calculate dataset size minus processed results size.
+    """
+
+    status_columns = [
+        "processing_status",
+        "Processing_Status",
+        "status",
+        "Status",
+    ]
+
+    for frame in (results, dataset):
+        if frame is None or frame.empty:
+            continue
+
+        status_column = next(
+            (column for column in status_columns if column in frame.columns),
+            None,
+        )
+
+        if status_column is not None:
+            statuses = (
+                frame[status_column]
+                .fillna("")
+                .astype(str)
+                .str.strip()
+                .str.upper()
+            )
+
+            rejected_count = statuses.str.startswith("REJECTED").sum()
+
+            if rejected_count > 0:
+                return int(rejected_count)
+
+    dataset_count = len(dataset) if dataset is not None else 0
+    processed_count = len(results) if results is not None else 0
+
+    return max(0, dataset_count - processed_count)
 
 
 def create_pdf_report(base_dir, dataset, results):
@@ -34,107 +80,154 @@ def create_pdf_report(base_dir, dataset, results):
     styles = getSampleStyleSheet()
     story = []
 
-    story.append(Paragraph(
-        "PondGuard Evaluation Report",
-        styles["Title"]
-    ))
+    dataset_count = len(dataset) if dataset is not None else 0
+    processed_count = len(results) if results is not None else 0
+    rejected_count = count_rejected_readings(dataset, results)
+
+    story.append(
+        Paragraph(
+            "PondGuard Evaluation Report",
+            styles["Title"],
+        )
+    )
 
     story.append(Spacer(1, 12))
 
-    story.append(Paragraph(
-        "Agentic AI-Based IoT Fish Pond Monitoring System",
-        styles["Heading2"]
-    ))
+    story.append(
+        Paragraph(
+            "Agentic AI-Based IoT Fish Pond Monitoring System",
+            styles["Heading2"],
+        )
+    )
 
-    story.append(Paragraph(
-        f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
-        styles["Normal"]
-    ))
+    story.append(
+        Paragraph(
+            f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+            styles["Normal"],
+        )
+    )
 
     story.append(Spacer(1, 18))
 
     summary = [
         ["Evaluation Metric", "Value"],
-        ["Dataset Readings", f"{len(dataset):,}"],
-        ["Processed Readings", f"{len(results):,}"],
-        [
-            "Rejected Readings",
-            str((results.get("processing_status", pd.Series(dtype=str)) == "REJECTED").sum())
-        ],
+        ["Dataset Readings", f"{dataset_count:,}"],
+        ["Processed Readings", f"{processed_count:,}"],
+        ["Rejected Readings", f"{rejected_count:,}"],
     ]
 
-    table = Table(summary, colWidths=[250, 180])
-    table.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-        ("PADDING", (0, 0), (-1, -1), 7),
-    ]))
+    summary_table = Table(
+        summary,
+        colWidths=[250, 180],
+    )
 
-    story.append(table)
+    summary_table.setStyle(
+        TableStyle([
+            ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
+            ("PADDING", (0, 0), (-1, -1), 7),
+        ])
+    )
+
+    story.append(summary_table)
     story.append(Spacer(1, 20))
 
     report_files = [
-        ("Event-Level Evaluation", "pondguard_event_level_results.csv"),
-        ("Ground-Truth Metrics", "pondguard_ground_truth_metrics.csv"),
-        ("Ground-Truth Comparison", "pondguard_ground_truth_comparison.csv"),
+        ("Multisensor Evaluation Results",
+         "pondguard_multisensor_evaluation_results.csv"),
+
+        ("Event-Level Evaluation",
+         "pondguard_event_level_results.csv"),
+
+        ("Ground-Truth Metrics",
+         "pondguard_ground_truth_metrics.csv"),
+
+        ("Ground-Truth Comparison",
+         "pondguard_ground_truth_comparison.csv"),
     ]
 
-    for title, filename in report_files:
-        path = Path(base_dir) / "outputs" / filename
+    output_dir = Path(base_dir) / "outputs"
 
-        story.append(Paragraph(title, styles["Heading2"]))
+    for title, filename in report_files:
+        path = output_dir / filename
+
+        story.append(
+            Paragraph(title, styles["Heading2"])
+        )
 
         if not path.exists():
-            story.append(Paragraph(
-                f"Report unavailable: {filename}",
-                styles["Normal"]
-            ))
+            story.append(
+                Paragraph(
+                    f"Report unavailable: {filename}",
+                    styles["Normal"],
+                )
+            )
             story.append(Spacer(1, 12))
             continue
 
-        frame = pd.read_csv(path)
+        try:
+            frame = pd.read_csv(path)
 
-        if frame.empty:
-            story.append(Paragraph(
-                "No evaluation records available.",
-                styles["Normal"]
-            ))
-            continue
+            if frame.empty:
+                story.append(
+                    Paragraph(
+                        "No evaluation records available.",
+                        styles["Normal"],
+                    )
+                )
+                story.append(Spacer(1, 12))
+                continue
 
-        preview = frame.head(15).fillna("").astype(str)
+            preview = frame.head(15).fillna("").astype(str)
 
-        table_data = [
-            [str(column)[:25] for column in preview.columns]
-        ]
+            table_data = [
+                [str(column)[:25] for column in preview.columns]
+            ]
 
-        for _, row in preview.iterrows():
-            table_data.append([
-                str(value)[:35] for value in row.tolist()
-            ])
+            for _, row in preview.iterrows():
+                table_data.append([
+                    str(value)[:35]
+                    for value in row.tolist()
+                ])
 
-        report_table = Table(
-            table_data,
-            repeatRows=1
+            report_table = Table(
+                table_data,
+                repeatRows=1,
+            )
+
+            report_table.setStyle(
+                TableStyle([
+                    ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
+                    ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                    ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("PADDING", (0, 0), (-1, -1), 4),
+                ])
+            )
+
+            story.append(report_table)
+            story.append(Spacer(1, 15))
+
+        except Exception as error:
+            story.append(
+                Paragraph(
+                    f"Could not read {filename}: {str(error)}",
+                    styles["Normal"],
+                )
+            )
+            story.append(Spacer(1, 12))
+
+    story.append(Spacer(1, 10))
+
+    story.append(
+        Paragraph(
+            "Note: PondGuard uses historical real-world dataset replay. "
+            "The aerator represents a software simulation, not physical hardware.",
+            styles["Italic"],
         )
-
-        report_table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), colors.darkblue),
-            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-            ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
-            ("FONTSIZE", (0, 0), (-1, -1), 7),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("PADDING", (0, 0), (-1, -1), 4),
-        ]))
-
-        story.append(report_table)
-        story.append(Spacer(1, 15))
-
-    story.append(Paragraph(
-        "Note: PondGuard uses historical real-world dataset replay. "
-        "The aerator represents a software simulation, not physical hardware.",
-        styles["Italic"]
-    ))
+    )
 
     document.build(story)
 
@@ -176,11 +269,15 @@ def render_report_exports(base_dir, dataset, results):
                 key=f"download_{filename}",
                 use_container_width=True,
             )
+        else:
+            columns[index % 2].warning(
+                f"Missing: {filename}"
+            )
 
     pdf_data = create_pdf_report(
         base_dir,
         dataset,
-        results
+        results,
     )
 
     st.download_button(
