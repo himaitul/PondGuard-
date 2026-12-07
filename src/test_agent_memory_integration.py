@@ -7,7 +7,7 @@ import agent_controller
 
 class MockDecisionLogger:
 
-    def __init__(self):
+    def __init__(self, log_file=None):
         self.records = []
 
     def log_decision(self, **kwargs):
@@ -33,7 +33,7 @@ class MockMemoryLogger:
 
 class MockStateManager:
 
-    def __init__(self):
+    def __init__(self, state_file=None):
         self.saved_states = []
 
     def load_state(self):
