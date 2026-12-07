@@ -546,13 +546,18 @@ def render_live_mqtt_monitor():
     metric_columns = st.columns(4)
     metric_columns[0].metric("MQTT Events", f"{len(events):,}")
     metric_columns[1].metric("Agent Readings", f"{len(decisions):,}")
+    if not decisions.empty and "processing_latency_ms" in decisions.columns:
+        average_latency = pd.to_numeric(
+            decisions["processing_latency_ms"], errors="coerce"
+        ).mean()
+        metric_columns[2].metric(
+            "Average Response Time",
+            f"{average_latency:.2f} ms" if pd.notna(average_latency) else "N/A",
+        )
+    else:
+        metric_columns[2].metric("Average Response Time", "N/A")
 
     if latest is not None:
-        metric_columns[2].metric(
-            "Latest Agent Action",
-            str(latest.get("agent_action", "UNKNOWN")),
-        )
-        aerator_status = latest.get("aerator_on", False)
         metric_columns[3].metric(
             "Virtual Aerator",
             "ON" if str(aerator_status).strip().lower() in ("true", "1") else "OFF",
@@ -569,6 +574,7 @@ def render_live_mqtt_monitor():
                 "processing_status",
                 "warning_state",
                 "agent_action",
+                "processing_latency_ms",
                 "aerator_on",
                 "valid_sensor_count",
                 "invalid_sensor_count",
