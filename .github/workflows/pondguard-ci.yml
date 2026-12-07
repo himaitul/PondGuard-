@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - architecture-mqtt-integration
+      - 'fix/**'
   pull_request:
     branches:
       - main
