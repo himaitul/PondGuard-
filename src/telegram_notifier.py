@@ -12,19 +12,23 @@ from datetime import datetime, timezone
 class TelegramNotifier:
     """Telegram notifications with persistent offline queue."""
 
-    def __init__(self, chat_id=None):
+    def __init__(self, chat_id=None, queue_file=None):
         self.bot_token = os.getenv("PONDGUARD_TELEGRAM_BOT_TOKEN")
         self.chat_id = chat_id or os.getenv("PONDGUARD_TELEGRAM_CHAT_ID")
 
         # Telegram requires both credentials.
         self.enabled = bool(self.bot_token and self.chat_id)
 
-        # Store pending alerts in the project's outputs folder.
-        project_root = Path(__file__).resolve().parent.parent
-        output_dir = project_root / "outputs"
-        output_dir.mkdir(parents=True, exist_ok=True)
+        # Use a custom queue when supplied (e.g. isolated evaluation).
+        if queue_file is None:
+            project_root = Path(__file__).resolve().parent.parent
+            output_dir = project_root / "outputs"
+            output_dir.mkdir(parents=True, exist_ok=True)
 
-        self.queue_file = output_dir / "telegram_pending_alerts.json"
+            self.queue_file = output_dir / "telegram_pending_alerts.json"
+        else:
+            self.queue_file = Path(queue_file)
+            self.queue_file.parent.mkdir(parents=True, exist_ok=True)
 
         if not self.queue_file.exists():
             self._save_queue([])
@@ -111,7 +115,6 @@ class TelegramNotifier:
             self._add_to_queue(message)
             return False
 
-        # Try delivering older alerts first.
         self.flush_pending()
 
         if self._send_direct(message):
@@ -160,7 +163,7 @@ class TelegramNotifier:
 
     def notify_warning(self, warning_state, current_do):
         message = (
-            "⚠️ PONDGUARD WARNING\n\n"
+            "PONDGUARD WARNING\n\n"
             f"Warning State: {warning_state}\n"
             f"Current DO: {current_do}\n\n"
             "Please check the pond monitoring dashboard."
@@ -170,7 +173,7 @@ class TelegramNotifier:
 
     def notify_critical(self, current_do):
         message = (
-            "🚨 PONDGUARD CRITICAL ALERT\n\n"
+            "PONDGUARD CRITICAL ALERT\n\n"
             f"Critical Low DO detected: {current_do}\n"
             "The Agent is evaluating the safety response."
         )
@@ -179,7 +182,7 @@ class TelegramNotifier:
 
     def notify_aerator(self, action, status):
         message = (
-            "🔧 PONDGUARD AERATOR UPDATE\n\n"
+            "PONDGUARD AERATOR UPDATE\n\n"
             f"Agent Action: {action}\n"
             f"Virtual Aerator: {'ON' if status else 'OFF'}"
         )
@@ -188,7 +191,7 @@ class TelegramNotifier:
 
     def notify_recovery(self, current_do):
         message = (
-            "✅ PONDGUARD RECOVERY CONFIRMED\n\n"
+            "PONDGUARD RECOVERY CONFIRMED\n\n"
             f"Current DO: {current_do}\n"
             "The Agent has confirmed recovery."
         )

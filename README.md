@@ -1,118 +1,165 @@
-
 # PondGuard
-### Agentic AI-Based Smart Fish Pond Monitoring and Control System
+### Agentic AI-Based Smart Fish Pond Monitoring and Control System with MQTT Integration
 
-PondGuard is a software-based intelligent fish pond monitoring and control system designed to detect potentially dangerous water-quality conditions and autonomously respond to dissolved oxygen (DO) risks.
+PondGuard is a software-only smart fish pond monitoring and control prototype. It replays a historical real-world IoT dataset as a sensor stream, transports readings through MQTT, validates six sensor parameters, runs the PondGuard autonomous decision agent, simulates a virtual aerator, and presents results in one Streamlit dashboard.
 
-The system uses real-world sensor data, sensor validation, an Agentic AI decision-making workflow, a virtual aerator, and an integrated Streamlit dashboard.
-
-## Key Features
-
-- **Multi-Sensor Monitoring:** Monitors Dissolved Oxygen (DO), Temperature, Turbidity, pH, Ammonia, and Nitrate.
-- **Sensor Validation:** Checks sensor readings and identifies invalid or unreliable data.
-- **Agentic Decision-Making:** Analyzes sensor conditions and makes autonomous decisions.
-- **Early Warning System:** Detects persistent low-oxygen conditions.
-- **Virtual Aerator Control:** Simulates aerator activation and deactivation based on system decisions.
-- **Recovery Detection:** Evaluates recovery conditions before stopping aeration.
-- **Agent Memory and State Management:** Maintains decision history and system state.
-- **Telegram Notifications:** Supports optional Telegram alerts.
-- **Interactive Dashboard:** Provides sensor monitoring, evaluation results, and system visualization.
+No physical sensor or aerator hardware is connected.
 
 ## System Architecture
 
-The system follows this workflow:
+1. **Data Layer:** Historical IoT dataset → CSV replay / simulated sensor stream.
+2. **MQTT Communication Layer:** Paho MQTT Publisher → Mosquitto Broker → MQTT Subscriber.
+3. **Detection Layer:** Multi-sensor validation, data cleaning, DO analysis, warning classification, and pond-condition detection.
+4. **AI Agent Layer:** PondGuard Agent analyzes readings, uses its decision policy and memory/state tools, and selects Keep / Alert / Control actions.
+5. **Action & Output Layer:** Virtual Aerator ON / OFF / Maintain State, Telegram alerts, and event logging.
+6. **User Interface Layer:** One Streamlit dashboard for historical evaluation and live MQTT event monitoring.
+7. **Evaluation Layer:** Existing dataset evaluation artifacts plus MQTT event logs, agent statistics, and reports.
 
-1. Sensor Dataset
-2. Data Processing and Sensor Validation
-3. Agentic AI Analysis
-4. Autonomous Decision-Making
-5. Virtual Aerator Control
-6. Dashboard and Telegram Notifications
+### Sensor policy
+
+- Dissolved Oxygen (DO) is the authoritative input for aerator-control decisions.
+- Temperature, Turbidity, pH, and Nitrate are independently validated and monitored.
+- Ammonia is validated for data quality but excluded from Agent control decisions because its source values include quality issues.
+- The aerator is a software simulation; no physical pond recovery is claimed.
 
 ## Technology Stack
 
-- Python
-- Pandas
-- NumPy
-- Streamlit
-- Plotly
-- Telegram Bot API
+- Python 3.10+
+- Pandas and NumPy
+- Paho MQTT 2.x
+- Eclipse Mosquitto 2
+- Streamlit and Plotly
+- Optional Telegram Bot API
 
 ## Project Structure
 
 ```text
 PondGuard/
-├── datasets/
-├── outputs/
+├── datasets/                 # Original source datasets (not redistributed)
+├── outputs/                  # Processed dataset and offline evaluation artifacts
+├── mosquitto/
+│   └── mosquitto.conf        # Local development broker configuration
 ├── src/
-│   ├── agent_controller.py
-│   ├── agent_memory_logger.py
-│   ├── agent_state_manager.py
+│   ├── mqtt_config.py        # Shared MQTT settings and topics
+│   ├── mqtt_publisher.py     # CSV replay → MQTT publisher
+│   ├── mqtt_subscriber.py    # MQTT subscriber → PondGuard Agent
 │   ├── multi_sensor_agent.py
 │   ├── multi_sensor_validator.py
-│   ├── multisensor_dashboard.py
-│   ├── sensor_validator.py
-│   ├── telegram_notifier.py
+│   ├── agent_controller.py
 │   ├── virtual_aerator.py
-│   ├── warning_policy.py
-│   └── recovery_policy.py
-├── end_to_end_demo.py
+│   ├── telegram_notifier.py
+│   ├── multisensor_evaluation_runner.py
+│   └── multisensor_dashboard.py
+├── tests/
+├── docker-compose.yml
+├── .env.example
 ├── requirements.txt
 └── README.md
 ```
 
-## Installation
+## Setup
 
-Clone the repository:
+Open PowerShell in the project root.
 
-```bash
-git clone https://github.com/YOUR_USERNAME/PondGuard.git
-cd PondGuard
-```
+Install Python dependencies:
 
-Install dependencies:
-
-```bash
+```powershell
 python -m pip install -r requirements.txt
 ```
 
-## Run the Dashboard
+Copy the example environment file if you want to customize settings:
 
-From the project root directory:
-
-```bash
-python -m streamlit run src/multisensor_dashboard.py
+```powershell
+Copy-Item .env.example .env
 ```
 
-The dashboard will open in your web browser.
+The application reads environment variables. A `.env` file is not loaded automatically; either set variables in PowerShell or use a dotenv loader if you add one. For the default local setup, no `.env` file is required.
 
-## Run the End-to-End Demonstration
+## Run the MQTT System
 
-```bash
-python src/end_to_end_demo.py
+Docker Desktop must be running. Start the local Mosquitto broker:
+
+```powershell
+docker compose up -d mosquitto
 ```
 
-The demonstration illustrates sensor input, validation, warning detection, virtual aerator activation, recovery detection, and deactivation.
+Terminal 1 — start the MQTT subscriber and Agent:
 
-## Dataset and Evaluation
+```powershell
+python .\src\mqtt_subscriber.py
+```
 
-PondGuard uses real-world sensor data for monitoring and evaluation.
+Terminal 2 — replay the processed historical dataset through MQTT:
 
-Selected processed datasets and evaluation outputs are provided in the `outputs/` directory.
+```powershell
+python .\src\mqtt_publisher.py --interval 0.5
+```
 
-The original source dataset is not included in this repository. Refer to `datasets/README.md` for dataset placement information.
+For a short first test, publish only 100 readings:
 
-## Important Notes
+```powershell
+python .\src\mqtt_publisher.py --interval 0.1 --limit 100
+```
 
-- The aerator is a software simulation. No physical sensor or aerator hardware is connected.
-- Dissolved Oxygen (DO) is the authoritative parameter for aerator control decisions.
-- Ammonia is monitored but excluded from agent control decisions due to data-quality concerns.
-- Telegram notifications are optional and require a bot token configured through an environment variable named `PONDGUARD_TELEGRAM_BOT_TOKEN`.
-- Never commit API tokens, passwords, or other secrets to GitHub.
+The subscriber writes received readings, validation results, Agent decisions, and virtual aerator state changes to:
+
+`outputs/mqtt_agent_events.jsonl`
+
+Stop the broker when finished:
+
+```powershell
+docker compose down
+```
+
+The included local broker uses anonymous access but Docker binds its port to localhost only. This setup is for local development and must not be exposed to a network. The optional MQTT username/password variables are for connecting to an external broker that has matching authentication configured; they do not enable authentication on the included local broker.
+
+## Run the Unified Dashboard
+
+From the project root:
+
+```powershell
+python -m streamlit run .\src\multisensor_dashboard.py
+```
+
+The dashboard includes the existing offline dataset/evaluation views and a live MQTT event panel that refreshes every five seconds while the page is open. Start the broker, subscriber, and publisher to populate the live panel.
+
+## Run Offline Evaluation
+
+```powershell
+python .\src\multisensor_evaluation_runner.py
+```
+
+This evaluates the existing processed dataset using the PondGuard Agent and writes CSV and text summary artifacts under `outputs/`.
+
+## Optional Telegram Notifications
+
+Set these environment variables in PowerShell before starting the subscriber:
+
+```powershell
+$env:PONDGUARD_TELEGRAM_BOT_TOKEN="YOUR_BOT_TOKEN"
+$env:PONDGUARD_TELEGRAM_CHAT_ID="YOUR_CHAT_ID"
+```
+
+Never commit real credentials. The `.env` file is ignored by Git.
+
+## Tests
+
+Run the focused MQTT tests:
+
+```powershell
+$env:PYTHONPATH="src"
+python -m unittest discover -s tests -v
+```
+
+## Dataset and Reproducibility
+
+The original source dataset is not redistributed in this repository. The selected processed Segment 31 dataset and offline evaluation outputs are included under `outputs/`. The CSV replay publisher uses that processed dataset by default.
+
+The first row may be rejected by the existing Agent if its timestamp gap exceeds the configured safety limit. This is expected validation behavior; subsequent rows are processed using their recorded time gaps.
 
 ## Project Objective
 
-The objective of PondGuard is to demonstrate how Agentic AI can support intelligent fish pond monitoring through autonomous analysis, decision-making, and simulated control actions.
+PondGuard demonstrates an Agentic AI workflow for a real-world aquaculture problem: early detection of dissolved-oxygen risks and autonomous software-based aerator control decisions using a dataset-driven sensor replica.
 
 ---
 
