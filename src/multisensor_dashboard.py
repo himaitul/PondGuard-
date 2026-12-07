@@ -486,3 +486,109 @@ st.success(
     "PondGuard dashboard loaded successfully. "
     "Dataset and evaluation row alignment verified."
 )
+
+
+
+# LIVE MQTT SENSOR STREAM
+# The fragment refreshes this section while the rest of the dashboard remains stable.
+import json
+from collections import deque
+
+MQTT_EVENT_LOG = BASE_DIR / "outputs" / "mqtt_agent_events.jsonl"
+
+
+def load_recent_mqtt_events(max_events=500):
+    if not MQTT_EVENT_LOG.exists():
+        return []
+
+    recent_lines = deque(maxlen=max_events)
+    with MQTT_EVENT_LOG.open("r", encoding="utf-8") as file:
+        recent_lines.extend(file)
+
+    events = []
+    for line in recent_lines:
+        try:
+            event = json.loads(line)
+            if isinstance(event, dict):
+                events.append(event)
+        except json.JSONDecodeError:
+            continue
+
+    return events
+
+
+@st.fragment(run_every=5)
+def render_live_mqtt_monitor():
+    st.divider()
+    st.header("Live MQTT Sensor Stream")
+    st.caption(
+        "Live messages received by the MQTT subscriber. "
+        "This panel refreshes every 5 seconds while the dashboard is open."
+    )
+
+    events = load_recent_mqtt_events()
+
+    if not events:
+        st.info(
+            "No MQTT messages received yet. Start the Mosquitto broker, "
+            "MQTT subscriber, and CSV replay publisher."
+        )
+        return
+
+    event_frame = pd.DataFrame(events)
+    decisions = event_frame[
+        event_frame.get("event_type", pd.Series(index=event_frame.index, dtype="object"))
+        .eq("AGENT_DECISION")
+    ].copy()
+
+    latest = decisions.iloc[-1] if not decisions.empty else None
+
+    metric_columns = st.columns(4)
+    metric_columns[0].metric("MQTT Events", f"{len(events):,}")
+    metric_columns[1].metric("Agent Readings", f"{len(decisions):,}")
+
+    if latest is not None:
+        metric_columns[2].metric(
+            "Latest Agent Action",
+            str(latest.get("agent_action", "UNKNOWN")),
+        )
+        aerator_status = latest.get("aerator_on", False)
+        metric_columns[3].metric(
+            "Virtual Aerator",
+            "ON" if str(aerator_status).strip().lower() in ("true", "1") else "OFF",
+        )
+
+        st.write("**Latest decision reason:**", latest.get("decision_reason", "Not available"))
+        st.write("**Latest warning state:**", latest.get("warning_state", "Not available"))
+
+    if not decisions.empty:
+        display_columns = [
+            column for column in [
+                "received_at_utc",
+                "source_timestamp",
+                "processing_status",
+                "warning_state",
+                "agent_action",
+                "aerator_on",
+                "valid_sensor_count",
+                "invalid_sensor_count",
+                "decision_reason",
+            ]
+            if column in decisions.columns
+        ]
+        st.subheader("Recent MQTT Agent Decisions")
+        st.dataframe(
+            decisions[display_columns].tail(25).iloc[::-1],
+            width="stretch",
+            hide_index=True,
+        )
+
+    errors = event_frame[
+        event_frame.get("event_type", pd.Series(index=event_frame.index, dtype="object"))
+        .eq("MESSAGE_ERROR")
+    ]
+    if not errors.empty:
+        st.warning(f"MQTT processing errors recorded: {len(errors)}")
+
+
+render_live_mqtt_monitor()
