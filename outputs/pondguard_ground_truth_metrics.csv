@@ -1,0 +1,5 @@
+samples,TP,TN,FP,FN,accuracy,precision,recall,specificity,f1_score,ground_truth,prediction
+37663,473,27699,9374,117,0.748,0.048,0.8017,0.7471,0.0906,Instantaneous DO_state Low,Confirmed + Provisional
+37663,274,31328,5745,316,0.8391,0.0455,0.4644,0.845,0.0829,Instantaneous DO_state Low,Confirmed Only
+37663,57,27573,9790,243,0.7336,0.0058,0.19,0.738,0.0112,Persistent Low DO,Confirmed + Provisional
+37663,43,31387,5976,257,0.8345,0.0071,0.1433,0.8401,0.0136,Persistent Low DO,Confirmed Only
