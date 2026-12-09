@@ -33,6 +33,9 @@ outputs/*
 !outputs/pondguard_multisensor_evaluation_summary.txt
 !outputs/baseline_vs_pondguard_comparison.csv
 !outputs/warning_policy_comparison.csv
+!outputs/pondguard_event_level_results.csv
+!outputs/pondguard_ground_truth_metrics.csv
+!outputs/pondguard_ground_truth_comparison.csv
 
 # Original datasets are not uploaded
 datasets/*
