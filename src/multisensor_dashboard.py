@@ -573,6 +573,7 @@ def render_live_mqtt_monitor():
             column for column in [
                 "received_at_utc",
                 "source_timestamp",
+                "do_value",
                 "processing_status",
                 "warning_state",
                 "agent_action",
@@ -585,8 +586,15 @@ def render_live_mqtt_monitor():
             if column in decisions.columns
         ]
         st.subheader("Recent MQTT Agent Decisions")
+        display_frame = (
+            decisions[display_columns].tail(25).iloc[::-1]
+            .rename(columns={"do_value": "DO (raw)"})
+        )
+        st.caption(
+            "DO (raw) is the original reading from the replayed dataset."
+        )
         st.dataframe(
-            decisions[display_columns].tail(25).iloc[::-1],
+            display_frame,
             width="stretch",
             hide_index=True,
         )

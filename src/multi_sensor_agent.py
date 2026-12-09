@@ -135,6 +135,7 @@ class MultiSensorAgent:
                 "timestamp",
                 row.get("created_at")
             ),
+            "do_value": row.get("DO"),
             "sensor_validation": sensor_report,
             "valid_sensor_count": validation.valid_count,
             "invalid_sensor_count": validation.invalid_count,

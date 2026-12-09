@@ -79,6 +79,7 @@ class PondGuardMQTTSubscriber:
                 "event_type": "AGENT_DECISION",
                 "source_topic": message.topic,
                 "source_timestamp": result.get("timestamp"),
+                "do_value": result.get("do_value"),
                 "processing_status": result.get("processing_status"),
                 "processing_latency_ms": round(processing_latency_ms, 3),
                 "warning_state": result.get("warning_state"),
