@@ -30,6 +30,7 @@ No physical sensor or aerator hardware is connected.
 - Eclipse Mosquitto 2
 - Streamlit and Plotly
 - Optional Telegram Bot API
+- Optional Google Gemini LLM explanation layer (`google-genai`)
 
 ## Project Structure
 
@@ -122,6 +123,25 @@ python -m streamlit run .\src\multisensor_dashboard.py
 ```
 
 The dashboard includes the existing offline dataset/evaluation views and a live MQTT event panel that refreshes every five seconds while the page is open. Start the broker, subscriber, and publisher to populate the live panel.
+
+## Optional Gemini LLM Explanations
+
+PondGuard can optionally use Google Gemini to explain the existing Agent's latest decision in plain language. This is an explanation/recommendation layer only:
+
+- The deterministic PondGuard Agent remains the only component that decides the warning state and virtual-aerator action.
+- Gemini cannot publish MQTT commands, change the aerator state, or override the Agent.
+- If the API key is missing or the API is unavailable, the core MQTT/Agent workflow continues unchanged.
+- Ammonia is explicitly identified as excluded from aerator-control decisions.
+
+Create a Gemini API key in [Google AI Studio](https://aistudio.google.com/app/apikey), then set it in PowerShell before launching the dashboard:
+
+```powershell
+$env:GEMINI_API_KEY="YOUR_GEMINI_API_KEY"
+$env:GEMINI_MODEL="gemini-3.8-flash"
+python -m streamlit run .\src\multisensor_dashboard.py
+```
+
+The dashboard's **Gemini Decision Explanation** section runs only when you press its button. The key is read from the process environment and must never be committed to Git. Gemini API usage may be subject to Google's quotas and pricing.
 
 ## Run Offline Evaluation
 

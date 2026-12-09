@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 
 import pandas as pd
 import streamlit as st
@@ -824,3 +825,68 @@ def render_ground_truth_metrics():
 from report_export import render_report_exports
 
 render_report_exports(BASE_DIR, dataset, results)
+
+# ============================================================
+# OPTIONAL GEMINI LLM DECISION EXPLANATION
+# ============================================================
+
+st.divider()
+st.header("Gemini Decision Explanation")
+st.caption(
+    "Optional LLM-generated explanation of the existing Agent decision. "
+    "Gemini has no authority to change warning states or control the virtual aerator."
+)
+
+with st.expander("Explain the latest evaluated pond condition with Gemini"):
+    gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not gemini_api_key:
+        st.info(
+            "Gemini is not configured. Set GEMINI_API_KEY in PowerShell "
+            "and restart the dashboard to enable this optional feature."
+        )
+    else:
+        st.caption(
+            "The current historical evaluation row is sent to Gemini only "
+            "when you click the button. No automatic request is made."
+        )
+        if st.button("Generate Gemini explanation", key="pondguard_gemini_explain"):
+            try:
+                from gemini_explainer import explain_pondguard_decision
+
+                latest_sensor = dataset.iloc[-1]
+                latest_result = results.iloc[-1]
+                context = {
+                    "timestamp": str(latest_result.get("timestamp", "Unknown")),
+                    "dissolved_oxygen": latest_sensor.get("DO"),
+                    "temperature": latest_sensor.get("Temperature"),
+                    "turbidity": latest_sensor.get("Turbidity"),
+                    "ph": latest_sensor.get("pH"),
+                    "nitrate": latest_sensor.get("Nitrate"),
+                    "warning_state": str(latest_result.get("warning_state", "Unknown")),
+                    "warning_triggered": str(latest_result.get("warning_triggered", "Unknown")),
+                    "agent_action": str(latest_result.get("agent_action", "Unknown")),
+                    "decision_reason": str(latest_result.get("decision_reason", "Unknown")),
+                    "virtual_aerator_on": str(latest_result.get("aerator_on", "Unknown")),
+                    "processing_status": str(latest_result.get("processing_status", "Unknown")),
+                    "ammonia_control_policy": "Ammonia is excluded from Agent control decisions.",
+                    "hardware_status": "Software-only virtual aerator; no physical hardware is connected.",
+                }
+                with st.spinner("Gemini is preparing an explanation..."):
+                    explanation = explain_pondguard_decision(
+                        api_key=gemini_api_key,
+                        context=context,
+                        model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash"),
+                    )
+                st.session_state["pondguard_gemini_explanation"] = explanation
+            except Exception as error:
+                st.error(
+                    "Gemini explanation failed. The original Agent decision "
+                    f"remains unchanged. Details: {error}"
+                )
+
+        if st.session_state.get("pondguard_gemini_explanation"):
+            st.markdown(st.session_state["pondguard_gemini_explanation"])
+            st.caption(
+                "AI-generated explanation only. Verify operational recommendations; "
+                "the deterministic PondGuard Agent remains authoritative."
+            )
